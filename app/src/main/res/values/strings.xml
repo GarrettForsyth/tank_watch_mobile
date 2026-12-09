@@ -14,7 +14,7 @@
     <string name="warning_threshold">Warning Threshold: %1$s - %2$s</string>
     <string name="notification">Notification</string>
     <string name="notification_channel_tank_alerts_name">Tank Alerts</string>
-    <string name="notification_channel_tank_alerts_description">Alerts when sensor readings breach configured thresholds.</string>
+    <string name="notification_channel_tank_alerts_description">Alerts when sensor readings breach configured thresholds or sensors stop reporting.</string>
     <string name="notification_tank_alert_title">Tank Alert — %1$s</string>
     <string name="above_max">above max</string>
     <string name="below_min">below min</string>
@@ -34,4 +34,18 @@
     <string name="warn_above">Warn above</string>
     <string name="warn_below">Warn below</string>
     <string name="tank_watch">Tank Watch</string>
+    <string name="offline">Offline</string>
+    <string name="no_readings_in_24_hours">No readings in 24 hours</string>
+    <string name="last_seen_m_ago">Last seen %1$dm ago</string>
+    <string name="last_seen_h_ago">Last seen %1$dh ago</string>
+    <string name="last_seen_d_ago">Last seen %1$dd ago</string>
+    <string name="unknown_device">Unknown device</string>
+    <string name="notification_device_offline_title">Device offline — %1$s</string>
+    <string name="notification_device_offline_message">%1$s stopped reporting. Last reading at %2$s.</string>
+    <string name="notification_device_online_title">Device back online — %1$s</string>
+    <string name="notification_device_online_message">%1$s is reporting again.</string>
+    <string name="notification_sensor_offline_title">Sensor offline — %1$s</string>
+    <string name="notification_sensor_offline_message">%1$s on %2$s stopped reporting. Last reading at %3$s.</string>
+    <string name="notification_sensor_online_title">Sensor back online — %1$s</string>
+    <string name="notification_sensor_online_message">%1$s on %2$s is reporting again.</string>
 </resources>
