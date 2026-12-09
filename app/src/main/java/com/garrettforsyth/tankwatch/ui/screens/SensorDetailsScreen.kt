@@ -81,6 +81,7 @@ import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.TextComponent
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import com.garrettforsyth.tankwatch.ui.util.ReportingStatus
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -217,7 +218,7 @@ private fun SensorReadingBar(
 ) {
     val currentValue = currentReading.value
     val measurementType = currentReading.measurementType
-    val status = deriveSensorStatus(currentValue, sensorConfig)
+    val status = deriveSensorStatus(currentValue, sensorConfig, ReportingStatus.isOffline(currentReading.time))
 
     val valueColor = sensorConfig?.let { config ->
         TemperatureColor.forValue(
@@ -554,6 +555,7 @@ private fun StatusBar(status: SensorStatus?) {
     val (label, color) = when (status) {
         SensorStatus.Normal -> stringResource(R.string.normal) to MaterialTheme.colorScheme.tertiary
         SensorStatus.Warning -> stringResource(R.string.warning) to MaterialTheme.colorScheme.error
+        SensorStatus.Offline -> stringResource(R.string.offline) to MaterialTheme.colorScheme.outline
         null -> stringResource(R.string.no_data) to MaterialTheme.colorScheme.onSurfaceVariant
     }
 

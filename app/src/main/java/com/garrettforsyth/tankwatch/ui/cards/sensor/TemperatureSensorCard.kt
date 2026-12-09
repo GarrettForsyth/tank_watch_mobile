@@ -36,6 +36,7 @@ import com.garrettforsyth.tankwatch.ui.theme.TemperatureColor
 import com.garrettforsyth.tankwatch.ui.theme.temperatureCold
 import com.garrettforsyth.tankwatch.ui.theme.temperatureWarm
 import com.garrettforsyth.tankwatch.ui.util.PreviewData
+import com.garrettforsyth.tankwatch.ui.util.ReportingStatus
 import com.garrettforsyth.tankwatch.ui.util.ValueFormatter
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.Zoom
@@ -63,7 +64,8 @@ fun TemperatureSensorCard(
     modifier: Modifier = Modifier
 ) {
     val lastReading = readings.last()  // Should always exist (see SensorCard)
-    val status = deriveSensorStatus(lastReading.value, config)
+    val isOffline = ReportingStatus.isOffline(lastReading.time)
+    val status = deriveSensorStatus(lastReading.value, config, isOffline)
     val valueColor = config?.let { TemperatureColor.forValue(
         celsius = lastReading.value.toFloat(),
         coldTemp = config.minValue.toFloat(),
@@ -108,6 +110,10 @@ fun TemperatureSensorCard(
                     Spacer(modifier = Modifier.width(Dimensions.Spacer.xSmall))
                     SensorStatusBadge(status)
                 }
+            }
+
+            if (isOffline) {
+                LastSeenText(lastReading.time)
             }
 
             Spacer(modifier = Modifier.height(Dimensions.Spacer.small))

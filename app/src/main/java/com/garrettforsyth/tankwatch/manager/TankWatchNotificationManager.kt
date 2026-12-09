@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.garrettforsyth.tankwatch.MainActivity
@@ -15,6 +16,8 @@ import com.garrettforsyth.tankwatch.ui.util.ValueFormatter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.Date
+import kotlin.time.Instant
 
 @Singleton
 class TankWatchNotificationManager @Inject constructor(
@@ -23,6 +26,7 @@ class TankWatchNotificationManager @Inject constructor(
 
     companion object {
         private const val CHANNEL_ID = "tankwatch_alerts"
+        private const val REPORTING_TAG = "reporting_status"
     }
 
     init {
@@ -37,6 +41,9 @@ class TankWatchNotificationManager @Inject constructor(
         when (NotificationType.fromString(data["type"] ?: "")) {
             NotificationType.ThresholdBreach -> {
                 handleThresholdBreach(data)
+            }
+            NotificationType.ReportingStatus -> {
+                handleReportingStatus(data)
             }
             else -> {
                 Log.w("FCM", "Unknown notification type: ${data["type"]}")
@@ -79,16 +86,69 @@ class TankWatchNotificationManager @Inject constructor(
             ValueFormatter.format(value, mt)
         )
 
+        notify(sensorId, null, title, body)
+    }
+
+    /**
+     * Sensors stopped or resumed reporting. scope is "device" (the whole board) or "sensor" (one probe).
+     * The back-online notification replaces the matching offline one.
+     */
+    private fun handleReportingStatus(data: Map<String, String>) {
+        val sensorId = data["sensorId"]?.toIntOrNull() ?: return
+        val scope = data["scope"] ?: return
+        val status = data["status"] ?: return
+        val tankName = data["tankName"] ?: context.getString(R.string.unknown_tank)
+        val deviceName = data["deviceName"]?.ifEmpty { null } ?: context.getString(R.string.unknown_device)
+        val sensorName = data["sensorDisplayName"]?.ifEmpty { null } ?: context.getString(R.string.sensor)
+        val lastSeen = formatTime(data["lastSeen"])
+
+        val (title, body) = when (scope to status) {
+            "device" to "offline" -> context.getString(R.string.notification_device_offline_title, tankName) to
+                context.getString(R.string.notification_device_offline_message, deviceName, lastSeen)
+            "device" to "online" -> context.getString(R.string.notification_device_online_title, tankName) to
+                context.getString(R.string.notification_device_online_message, deviceName)
+            "sensor" to "offline" -> context.getString(R.string.notification_sensor_offline_title, tankName) to
+                context.getString(R.string.notification_sensor_offline_message, sensorName, deviceName, lastSeen)
+            "sensor" to "online" -> context.getString(R.string.notification_sensor_online_title, tankName) to
+                context.getString(R.string.notification_sensor_online_message, sensorName, deviceName)
+            else -> {
+                Log.w("FCM", "Unknown reporting status: $scope/$status")
+                return
+            }
+        }
+
+        // Tag so these don't replace breach alerts, which use the sensor ID alone.
+        // Device alerts are keyed by device so online replaces offline even if the first sensor differs.
+        if (scope == "device") {
+            notify(deviceName.hashCode(), "$REPORTING_TAG:device", title, body, deepLinkSensorId = sensorId)
+        } else {
+            notify(sensorId, "$REPORTING_TAG:sensor", title, body)
+        }
+    }
+
+    /** Local time like "3:42 PM", or "?" if the server sent nothing usable. */
+    private fun formatTime(iso: String?): String {
+        val instant = iso?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return "?"
+        return DateFormat.getTimeFormat(context).format(Date(instant.toEpochMilliseconds()))
+    }
+
+    private fun notify(
+        id: Int,
+        tag: String?,
+        title: String,
+        body: String,
+        deepLinkSensorId: Int = id
+    ) {
         // Flags to pop everything above MainActivity on stack. This gives a clean slate to navigate from
         val deepLinkIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(MainActivity.INTENT_EXTRA_SENSOR_ID, sensorId)
+            putExtra(MainActivity.INTENT_EXTRA_SENSOR_ID, deepLinkSensorId)
         }
 
         // Flags to update the extras with the most current notification
         val pendingIntent = PendingIntent.getActivity(
             context,
-            sensorId,
+            deepLinkSensorId,
             deepLinkIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -103,7 +163,7 @@ class TankWatchNotificationManager @Inject constructor(
             .build()
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(sensorId, notification)
+        manager.notify(tag, id, notification)
     }
 
     private fun createNotificationChannel() {
@@ -122,9 +182,11 @@ class TankWatchNotificationManager @Inject constructor(
      * The different types of notifications.
      *
      * ThresholdBreach: the server detected readings outside the user's configured threshold for a sensor
+     * ReportingStatus: sensors stopped sending readings, or started again
      */
     enum class NotificationType(val type: String) {
-        ThresholdBreach("notification_threshold_breach");
+        ThresholdBreach("notification_threshold_breach"),
+        ReportingStatus("notification_reporting_status");
 
         companion object {
             fun fromString(value: String): NotificationType? {

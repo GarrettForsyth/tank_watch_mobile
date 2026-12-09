@@ -23,7 +23,11 @@ import com.garrettforsyth.tankwatch.data.model.MeasurementType
 import com.garrettforsyth.tankwatch.data.model.Reading
 import com.garrettforsyth.tankwatch.data.model.Sensor
 import com.garrettforsyth.tankwatch.data.model.SensorConfig
+import com.garrettforsyth.tankwatch.ui.components.SensorStatus
+import com.garrettforsyth.tankwatch.ui.components.SensorStatusBadge
 import com.garrettforsyth.tankwatch.ui.theme.Dimensions
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @Composable
 fun SensorCard(
@@ -35,11 +39,13 @@ fun SensorCard(
 ) {
     val lastReading = readings.lastOrNull()
     if (lastReading == null) {
+        // The dashboard loads the last 24 hours, so no readings means the sensor is offline.
         ErrorSensorCard(
             sensor,
             onClick,
-            stringResource(R.string.no_data),
-            modifier
+            stringResource(R.string.no_readings_in_24_hours),
+            modifier,
+            status = SensorStatus.Offline
         )
         return
     }
@@ -56,7 +62,8 @@ fun ErrorSensorCard(
     sensor: Sensor,
     onClick: () -> Unit,
     errorMessage: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    status: SensorStatus? = null
 ) {
     Card(
         onClick = onClick,
@@ -79,6 +86,7 @@ fun ErrorSensorCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
+                if (status != null) SensorStatusBadge(status)
             }
 
             Box(
@@ -95,4 +103,21 @@ fun ErrorSensorCard(
             }
         }
     }
+}
+
+/** "Last seen 12m ago", shown on cards whose sensor has stopped reporting. */
+@Composable
+fun LastSeenText(lastReadingTime: Instant, modifier: Modifier = Modifier) {
+    val diff = Clock.System.now() - lastReadingTime
+    val text = when {
+        diff.inWholeMinutes < 60 -> stringResource(R.string.last_seen_m_ago, diff.inWholeMinutes)
+        diff.inWholeHours < 24 -> stringResource(R.string.last_seen_h_ago, diff.inWholeHours)
+        else -> stringResource(R.string.last_seen_d_ago, diff.inWholeDays)
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
 }
