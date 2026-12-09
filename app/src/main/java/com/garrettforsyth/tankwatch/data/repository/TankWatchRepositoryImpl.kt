@@ -45,7 +45,9 @@ class TankWatchRepositoryImpl @Inject constructor(
     }
 
     override suspend fun registerFcmToken(token: String): Resource<Unit> = safeApiCall {
-        api.registerFcmToken(FcmTokenDto(token))
+        // Response<Unit> doesn't throw on 4xx/5xx, so check it here or a failure reads as success.
+        val response = api.registerFcmToken(FcmTokenDto(token))
+        if (!response.isSuccessful) throw HttpException(response)
     }
 
     private suspend fun <T> safeApiCall(call: suspend () -> T): Resource<T> = withContext(dispatcher)  {
